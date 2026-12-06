@@ -165,7 +165,7 @@ def render_citations(entry: dict) -> None:
         st.caption("Sources: " + " · ".join(entry["sources"]))
 
 
-def activate_chat(session: dict) -> None:
+def activate_chat(session: dict, sync_language_widget: bool = True) -> None:
     session_id = session["session_id"]
     previous_session_id = st.session_state.get("active_chat_id")
     pending = st.session_state.get("pending_chat_question")
@@ -180,17 +180,21 @@ def activate_chat(session: dict) -> None:
         st.session_state.pending_chat_should_attempt = False
     st.session_state.active_chat_id = session_id
     st.session_state.history = load_chat_exchanges(session_id)
-    st.session_state.tutor_language = session["language"]
+    if sync_language_widget:
+        st.session_state.tutor_language = session["language"]
     st.session_state.language_chat_id = session_id
 
 
-def ensure_active_chat(create_if_needed: bool = False) -> dict | None:
+def ensure_active_chat(
+    create_if_needed: bool = False,
+    sync_language_widget: bool = True,
+) -> dict | None:
     session_id = st.session_state.active_chat_id
     if session_id:
         session = get_chat_session(session_id)
         if session:
             if st.session_state.get("language_chat_id") != session_id:
-                activate_chat(session)
+                activate_chat(session, sync_language_widget)
             return session
 
     legacy_history = st.session_state.history
@@ -202,16 +206,16 @@ def ensure_active_chat(create_if_needed: bool = False) -> dict | None:
         )
         for exchange in legacy_history:
             save_chat_exchange(session["session_id"], exchange)
-        activate_chat(session)
+        activate_chat(session, sync_language_widget)
         return session
 
     sessions = list_chat_sessions()
     if sessions:
-        activate_chat(sessions[0])
+        activate_chat(sessions[0], sync_language_widget)
         return sessions[0]
     if create_if_needed:
         session = create_chat_session(language=st.session_state.tutor_language)
-        activate_chat(session)
+        activate_chat(session, sync_language_widget)
         return session
     return None
 
@@ -385,7 +389,6 @@ def render_chat() -> None:
         key="tutor_language",
         help="The selected language is used for this conversation, study notes, and quiz explanations.",
     )
-    active_session = ensure_active_chat()
     if active_session:
         update_chat_language(active_session["session_id"], language)
     if st.session_state.history:
@@ -402,7 +405,13 @@ def render_chat() -> None:
         disabled=pending is not None,
     )
     if question:
-        ensure_active_chat(create_if_needed=True)
+        if active_session is None:
+            active_session = ensure_active_chat(
+                create_if_needed=True,
+                sync_language_widget=False,
+            )
+        if active_session:
+            update_chat_language(active_session["session_id"], language)
         pending = {
             "question": question,
             "language": language,

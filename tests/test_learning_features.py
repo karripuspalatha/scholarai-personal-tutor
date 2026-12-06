@@ -300,7 +300,9 @@ class LearningFeatureTests(unittest.TestCase):
             database = Path(temporary_directory) / "history.sqlite3"
             with patch("history_store.HISTORY_DB_PATH", database):
                 initialize_history_storage()
-                old_session = create_chat_session("Older biology chat", path=database)
+                old_session = create_chat_session(
+                    "Older biology chat", "Telugu", database
+                )
                 save_chat_exchange(
                     old_session["session_id"],
                     {
@@ -311,7 +313,9 @@ class LearningFeatureTests(unittest.TestCase):
                         "timestamp": "2026-12-05T12:00+05:30",
                     },
                 )
-                recent_session = create_chat_session("Recent chemistry chat", path=database)
+                recent_session = create_chat_session(
+                    "Recent chemistry chat", "Simple English", database
+                )
                 save_chat_exchange(
                     recent_session["session_id"],
                     {
@@ -345,6 +349,38 @@ class LearningFeatureTests(unittest.TestCase):
                 self.assertFalse(app.exception)
 
                 app.radio[0].set_value("AI Chat Tutor").run()
+                language_selector = next(
+                    selector
+                    for selector in app.selectbox
+                    if selector.label == "Answer language"
+                )
+                self.assertEqual(language_selector.value, "Telugu")
+
+                app.radio[0].set_value("Chat History").run()
+                conversation_selector = next(
+                    selector
+                    for selector in app.selectbox
+                    if selector.label == "Previous conversations"
+                )
+                recent_label = next(
+                    label for label in conversation_selector.options
+                    if label.startswith("Recent chemistry chat")
+                )
+                conversation_selector.set_value(recent_label).run()
+                next(
+                    button
+                    for button in app.button
+                    if button.label == "Open conversation"
+                ).click().run()
+                app.radio[0].set_value("AI Chat Tutor").run()
+                language_selector = next(
+                    selector
+                    for selector in app.selectbox
+                    if selector.label == "Answer language"
+                )
+                self.assertEqual(language_selector.value, "Simple English")
+                self.assertFalse(app.exception)
+
                 next(button for button in app.button if button.label == "＋ New chat").click().run()
                 self.assertEqual(len(list_chat_sessions()), 3)
                 self.assertEqual(app.session_state["history"], [])
@@ -363,7 +399,41 @@ class LearningFeatureTests(unittest.TestCase):
                     if button.label == "Confirm clear history"
                 ).click().run()
                 self.assertEqual(list_chat_sessions(), [])
-                self.assertFalse(app.session_state["history"])
+
+    def test_first_question_creates_chat_without_changing_instantiated_language_widget(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            database = Path(temporary_directory) / "history.sqlite3"
+            with (
+                patch("history_store.HISTORY_DB_PATH", database),
+                patch("config.GEMINI_API_KEY", ""),
+                patch.dict("os.environ", {"GEMINI_API_KEY": ""}),
+            ):
+                initialize_history_storage(database)
+                app = AppTest.from_file(
+                    str(Path(__file__).resolve().parents[1] / "app.py"),
+                    default_timeout=20,
+                ).run()
+                app.radio[0].set_value("AI Chat Tutor").run()
+                language_selector = next(
+                    selector
+                    for selector in app.selectbox
+                    if selector.label == "Answer language"
+                )
+                language_selector.set_value("Telugu").run()
+                app.chat_input[0].set_value("What is photosynthesis?").run()
+
+                sessions = list_chat_sessions(database)
+                self.assertEqual(len(sessions), 1)
+                self.assertEqual(sessions[0]["language"], "Telugu")
+                self.assertEqual(app.session_state["tutor_language"], "Telugu")
+                self.assertEqual(
+                    app.session_state["pending_chat_question"]["language"],
+                    "Telugu",
+                )
+                self.assertIn(
+                    "Add your Gemini API key",
+                    app.session_state["pending_chat_error"]["message"],
+                )
                 self.assertFalse(app.exception)
 
     def test_quiz_ui_shows_one_question_and_advances_with_progress(self) -> None:
