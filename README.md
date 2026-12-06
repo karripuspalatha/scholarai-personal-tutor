@@ -1,4 +1,6 @@
 # ScholarAI — AI Educational Tutor
+🚀 **Live Demo:** https://scholarai-personal-tutor.streamlit.app/
+
 
 A Streamlit study assistant that indexes educational PDFs in a local FAISS vector store, retrieves relevant passages, and uses Google Gemini to answer questions, draft revision notes, and generate quizzes. Answers are instructed to use retrieved excerpts only; low-relevance questions receive an explicit “not found in the uploaded materials” response.
 
