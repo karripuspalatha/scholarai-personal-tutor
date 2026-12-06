@@ -220,6 +220,53 @@ h3 {
   color: #e8edf7;
 }
 
+[data-testid="stSidebarCollapseButton"] button {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  border-radius: 10px !important;
+  background: var(--navy-soft) !important;
+  color: #e8edf7 !important;
+}
+
+[data-testid="stSidebarCollapseButton"] button * {
+  color: #e8edf7 !important;
+  -webkit-text-fill-color: #e8edf7 !important;
+}
+
+[data-testid="stSidebarCollapseButton"] button svg {
+  fill: #e8edf7 !important;
+  stroke: #e8edf7 !important;
+}
+
+header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"] {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem !important;
+  border: 1px solid #dfe5ef !important;
+  border-radius: 10px !important;
+  background: #fff !important;
+  color: #172033 !important;
+  box-shadow: 0 2px 8px rgba(27, 39, 67, 0.1);
+}
+
+header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"] * {
+  color: #172033 !important;
+  -webkit-text-fill-color: #172033 !important;
+}
+
+header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"] svg {
+  fill: #172033 !important;
+  stroke: #172033 !important;
+}
+
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
   margin-bottom: 0;
 }
@@ -1159,16 +1206,7 @@ body [role="listbox"] [role="option"][data-focused="true"] {
     min-height: 44px;
   }
 
-  [data-testid="stSidebarCollapseButton"] button {
-    min-width: 44px;
-    min-height: 44px;
-    color: #e8edf7 !important;
-  }
-
-  header[data-testid="stHeader"] :is(
-    [data-testid="stExpandSidebarButton"],
-    [data-testid="stMainMenuButton"]
-  ) {
+  header[data-testid="stHeader"] [data-testid="stMainMenuButton"] {
     min-width: 44px;
     min-height: 44px;
     border: 1px solid #dfe5ef !important;
@@ -1177,18 +1215,14 @@ body [role="listbox"] [role="option"][data-focused="true"] {
     color: #172033 !important;
   }
 
-  header[data-testid="stHeader"] :is(
-    [data-testid="stExpandSidebarButton"],
-    [data-testid="stMainMenuButton"]
-  ) * {
+  header[data-testid="stHeader"] [data-testid="stMainMenuButton"] *,
+  header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"] * {
     color: #172033 !important;
     -webkit-text-fill-color: #172033 !important;
   }
 
-  header[data-testid="stHeader"] :is(
-    [data-testid="stExpandSidebarButton"],
-    [data-testid="stMainMenuButton"]
-  ) svg {
+  header[data-testid="stHeader"] [data-testid="stMainMenuButton"] svg,
+  header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"] svg {
     fill: #172033 !important;
     stroke: #172033 !important;
   }
