@@ -1,0 +1,10 @@
+streamlit>=1.32,<2
+python-dotenv>=1.0,<2
+pypdf>=4.0,<6
+langchain>=0.2,<2
+langchain-community>=0.2,<1
+langchain-core>=0.2,<2
+langchain-google-genai>=1.0,<3
+langchain-text-splitters>=0.2,<2
+faiss-cpu>=1.8,<2
+reportlab>=4.0,<5
