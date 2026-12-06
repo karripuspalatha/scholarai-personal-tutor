@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+import shutil
 import uuid
+import warnings
 from collections import OrderedDict
 from pathlib import Path
 from typing import Sequence
@@ -253,6 +255,195 @@ class VectorStoreManager:
         self.manifest_path.write_text(
             json.dumps(records, indent=2), encoding="utf-8"
         )
+
+    def delete_document(self, document_id: str) -> int:
+        """Remove one document's chunks and manifest record without rebuilding embeddings."""
+        if not document_id or not isinstance(document_id, str):
+            raise ValueError("A document ID is required.")
+        if self.store is None and (
+            self.index_path.with_suffix(".faiss").exists()
+            or self.data_path.exists()
+        ):
+            self.load()
+
+        manifest = self.get_manifest()
+        if any(not isinstance(item, dict) for item in manifest):
+            raise RuntimeError("The document manifest contains an invalid entry.")
+        remaining_manifest = [
+            item for item in manifest if item.get("sha256") != document_id
+        ]
+        manifest_changed = len(remaining_manifest) != len(manifest)
+
+        if self.store is None:
+            if not manifest_changed:
+                return 0
+            self._persist_document_deletion(None, remaining_manifest, False)
+            return 0
+
+        removed_content: set[bytes] = set()
+        retained_content: set[bytes] = set()
+        retained_documents: dict[str, Document] = {}
+        retained_mapping: dict[int, str] = {}
+        removed_count = 0
+        new_index = faiss.IndexFlatIP(self.store.index.d)
+
+        for index_number in range(self.store.index.ntotal):
+            docstore_id = self.store.index_to_docstore_id.get(index_number)
+            if docstore_id is None:
+                raise RuntimeError("The local FAISS document index is inconsistent.")
+            document = self.store.docstore.search(docstore_id)
+            if not isinstance(document, Document):
+                raise RuntimeError("The local FAISS document index is inconsistent.")
+            if document.metadata.get("document_id") == document_id:
+                removed_count += 1
+                removed_content.add(self._embedding_key(document.page_content))
+                continue
+
+            vector = np.asarray(
+                [self.store.index.reconstruct(index_number)], dtype=np.float32
+            )
+            new_index.add(vector)
+            new_index_number = len(retained_mapping)
+            retained_mapping[new_index_number] = docstore_id
+            retained_documents[docstore_id] = document
+            retained_content.add(self._embedding_key(document.page_content))
+
+        if not removed_count and not manifest_changed:
+            return 0
+        if not removed_count:
+            self._persist_document_deletion(None, remaining_manifest, False)
+            return 0
+
+        new_store = FAISS(
+            embedding_function=self.embeddings,
+            index=new_index,
+            docstore=InMemoryDocstore(retained_documents),
+            index_to_docstore_id=retained_mapping,
+            normalize_L2=False,
+            distance_strategy=DistanceStrategy.MAX_INNER_PRODUCT,
+        )
+        self._persist_document_deletion(new_store, remaining_manifest, True)
+        self.store = new_store
+        for key in removed_content - retained_content:
+            self._document_embedding_cache.pop(key, None)
+        return removed_count
+
+    def _persist_document_deletion(
+        self,
+        store: FAISS | None,
+        manifest: list[dict],
+        update_index: bool,
+    ) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        token = uuid.uuid4().hex
+        staged_files: list[tuple[Path, Path]] = []
+        targets = [self.manifest_path]
+        if update_index:
+            targets.extend((self.index_path.with_suffix(".faiss"), self.data_path))
+
+        backups: dict[Path, Path | None] = {}
+        replaced: list[Path] = []
+        preserve_backups = False
+        try:
+            for target in targets:
+                if target.exists():
+                    backup = target.with_name(f".{target.name}.{token}.bak")
+                    shutil.copy2(target, backup)
+                    backups[target] = backup
+                else:
+                    backups[target] = None
+
+            manifest_stage = self.manifest_path.with_name(
+                f".{self.manifest_path.name}.{token}.tmp"
+            )
+            staged_files.append((manifest_stage, self.manifest_path))
+            manifest_stage.write_text(
+                json.dumps(manifest, indent=2), encoding="utf-8"
+            )
+
+            if update_index:
+                if store is None:
+                    raise RuntimeError("The replacement FAISS index is unavailable.")
+                index_path = self.index_path.with_suffix(".faiss")
+                index_stage = index_path.with_name(f".{index_path.name}.{token}.tmp")
+                staged_files.append((index_stage, index_path))
+                faiss.write_index(store.index, str(index_stage))
+
+                data_stage = self.data_path.with_name(
+                    f".{self.data_path.name}.{token}.tmp"
+                )
+                staged_files.append((data_stage, self.data_path))
+                records = []
+                for index_number in range(store.index.ntotal):
+                    docstore_id = store.index_to_docstore_id.get(index_number)
+                    document = (
+                        store.docstore.search(docstore_id)
+                        if docstore_id is not None
+                        else None
+                    )
+                    if not isinstance(document, Document):
+                        raise RuntimeError(
+                            "The replacement FAISS document index is inconsistent."
+                        )
+                    records.append(
+                        {
+                            "id": docstore_id,
+                            "page_content": document.page_content,
+                            "metadata": document.metadata,
+                        }
+                    )
+                data_stage.write_text(json.dumps(records), encoding="utf-8")
+
+            for staged, target in staged_files:
+                staged.replace(target)
+                replaced.append(target)
+        except Exception as exc:
+            rollback_errors = []
+            for target in reversed(replaced):
+                backup = backups.get(target)
+                try:
+                    if backup is None:
+                        target.unlink()
+                    else:
+                        backup.replace(target)
+                        backups[target] = None
+                except FileNotFoundError:
+                    pass
+                except OSError as rollback_error:
+                    rollback_errors.append(rollback_error)
+            if rollback_errors:
+                preserve_backups = True
+                raise RuntimeError(
+                    "Could not safely update the document index, and rollback "
+                    f"was incomplete: {rollback_errors[0]}"
+                ) from exc
+            raise RuntimeError(
+                f"Could not safely update the document index: {exc}"
+            ) from exc
+        finally:
+            for staged, _ in staged_files:
+                try:
+                    staged.unlink()
+                except FileNotFoundError:
+                    pass
+                except OSError as cleanup_error:
+                    warnings.warn(
+                        f"Could not remove temporary document-index file "
+                        f"{staged}: {cleanup_error}",
+                        RuntimeWarning,
+                    )
+            for backup in backups.values():
+                if backup is not None and not preserve_backups:
+                    try:
+                        backup.unlink()
+                    except FileNotFoundError:
+                        pass
+                    except OSError as cleanup_error:
+                        warnings.warn(
+                            f"Could not remove temporary document-index backup "
+                            f"{backup}: {cleanup_error}",
+                            RuntimeWarning,
+                        )
 
     def clear(self) -> None:
         self.store = None

@@ -15,6 +15,7 @@ from config import (
     ensure_directories,
 )
 from coding_pages import render_ai_coding_practice as render_ai_coding_practice_page
+from document_management import delete_uploaded_document
 from embeddings import create_embeddings
 from gemini_errors import as_gemini_request_error
 from interview_pages import render_ai_mock_interview as render_ai_mock_interview_page
@@ -70,6 +71,8 @@ if "active_chat_id" not in st.session_state:
     st.session_state.active_chat_id = None
 if "indexed_hashes" not in st.session_state:
     st.session_state.indexed_hashes = set()
+if "pending_pdf_delete_id" not in st.session_state:
+    st.session_state.pending_pdf_delete_id = None
 if "quiz" not in st.session_state:
     st.session_state.quiz = None
 if "quiz_result" not in st.session_state:
@@ -271,6 +274,9 @@ def render_dashboard() -> None:
 
 def render_upload() -> None:
     page_heading("BUILD YOUR LIBRARY", "Upload study materials", "Add text-based PDFs. Your files and FAISS index are stored locally on this server.")
+    deletion_notice = st.session_state.pop("pdf_deletion_success", None)
+    if deletion_notice:
+        st.success(deletion_notice)
     uploaded_files = st.file_uploader(
         "Choose PDF files",
         type=["pdf"],
@@ -357,13 +363,80 @@ def render_upload() -> None:
     except (OSError, ValueError) as exc:
         st.error(f"Could not load your document list: {exc}")
         records = []
+    if not isinstance(records, list) or any(
+        not isinstance(item, dict) for item in records
+    ):
+        st.error("The document manifest has an invalid format.")
+        records = []
     if records:
         st.subheader("Indexed documents")
-        st.dataframe(
-            [{"Document": item.get("name"), "Pages": item.get("pages"), "Text chunks": item.get("chunks"), "Added": item.get("added_at")} for item in records],
-            hide_index=True,
-            use_container_width=True,
-        )
+        for record_index, item in enumerate(reversed(records)):
+            document_id = item.get("sha256")
+            document_name = item.get("name") or "Study material"
+            with st.container(border=True):
+                details, action = st.columns([5, 1])
+                details.markdown(f"📄 **{document_name}**")
+                details.caption(
+                    f"{item.get('pages', 0)} pages · "
+                    f"{item.get('chunks', 0)} searchable sections · "
+                    f"added {item.get('added_at', '')}"
+                )
+                if not isinstance(document_id, str) or not document_id:
+                    action.button(
+                        "Delete",
+                        key=f"delete_pdf_invalid_{record_index}",
+                        disabled=True,
+                        use_container_width=True,
+                    )
+                    st.error("This document has no valid ID and cannot be deleted safely.")
+                    continue
+                if action.button(
+                    "Delete",
+                    key=f"delete_pdf_{document_id}",
+                    use_container_width=True,
+                ):
+                    st.session_state.pending_pdf_delete_id = document_id
+                if st.session_state.pending_pdf_delete_id == document_id:
+                    st.warning(
+                        f"Delete **{document_name}** and its indexed content? "
+                        "This action cannot be undone."
+                    )
+                    confirm_column, cancel_column = st.columns(2)
+                    if confirm_column.button(
+                        "Confirm delete",
+                        key=f"confirm_delete_pdf_{document_id}",
+                        type="primary",
+                    ):
+                        try:
+                            manager = st.session_state.vector_manager
+                            if manager is None:
+                                api_key = configured_api_key()
+                                if not api_key:
+                                    raise RuntimeError(
+                                        "Configure the Gemini API key before modifying "
+                                        "the indexed document library."
+                                    )
+                                manager = manager_for_key(api_key)
+                            removed_chunks = delete_uploaded_document(
+                                manager,
+                                document_id,
+                                item.get("stored_name", ""),
+                                UPLOAD_DIR,
+                            )
+                            st.session_state.indexed_hashes.discard(document_id)
+                            st.session_state.pending_pdf_delete_id = None
+                            st.session_state.pdf_deletion_success = (
+                                f"Deleted {document_name} and removed "
+                                f"{removed_chunks} indexed text chunk(s)."
+                            )
+                            st.rerun()
+                        except Exception as exc:
+                            show_operation_error("Could not delete the PDF", exc)
+                    if cancel_column.button(
+                        "Cancel",
+                        key=f"cancel_delete_pdf_{document_id}",
+                    ):
+                        st.session_state.pending_pdf_delete_id = None
     show_key_warning()
 
 

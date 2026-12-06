@@ -119,6 +119,51 @@ h4 [data-heading-text] {
   color: #475569 !important;
 }
 
+/* Keep Streamlit alert text legible over explicit light/dark variant backgrounds. */
+.stApp .stMain [data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) {
+  border: 1px solid #b91c1c !important;
+  background: #7f1d1d !important;
+}
+
+.stApp .stMain [data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {
+  border: 1px solid #f59e0b !important;
+  background: #fef3c7 !important;
+}
+
+.stApp .stMain [data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
+  border: 1px solid #22c55e !important;
+  background: #dcfce7 !important;
+}
+
+.stApp .stMain [data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) {
+  border: 1px solid #3b82f6 !important;
+  background: #dbeafe !important;
+}
+
+.stApp .stMain [data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) [data-testid^="stAlertContent"],
+.stApp .stMain [data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) [data-testid^="stAlertContent"] * {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+
+.stApp .stMain [data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) [data-testid^="stAlertContent"],
+.stApp .stMain [data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) [data-testid^="stAlertContent"] * {
+  color: #422006 !important;
+  -webkit-text-fill-color: #422006 !important;
+}
+
+.stApp .stMain [data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) [data-testid^="stAlertContent"],
+.stApp .stMain [data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) [data-testid^="stAlertContent"] * {
+  color: #14532d !important;
+  -webkit-text-fill-color: #14532d !important;
+}
+
+.stApp .stMain [data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) [data-testid^="stAlertContent"],
+.stApp .stMain [data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) [data-testid^="stAlertContent"] * {
+  color: #1e3a8a !important;
+  -webkit-text-fill-color: #1e3a8a !important;
+}
+
 h1 {
   margin: 0.15rem 0 0.35rem !important;
   font-size: clamp(1.85rem, 3vw, 2.55rem) !important;
@@ -475,6 +520,111 @@ section.stMain [data-testid="stSelectbox"] button {
 [data-baseweb="textarea"] > div:focus-within {
   border-color: #7081ee;
   box-shadow: 0 0 0 3px rgba(83, 105, 232, 0.12);
+}
+
+/* Keep Streamlit's React-Aria form controls readable in light surfaces. */
+.stApp section.stMain :is(
+  [data-testid="stTextInput"],
+  [data-testid="stTextArea"],
+  [data-testid="stSelectbox"],
+  [data-testid="stMultiSelect"],
+  [data-testid="stNumberInput"],
+  [data-testid="stDateInput"],
+  [data-testid="stChatInput"]
+) {
+  color-scheme: light;
+}
+
+.stApp section.stMain :is(
+  [data-testid="stTextInput"],
+  [data-testid="stTextArea"],
+  [data-testid="stSelectbox"],
+  [data-testid="stMultiSelect"],
+  [data-testid="stNumberInput"],
+  [data-testid="stDateInput"],
+  [data-testid="stChatInput"]
+) :is(input, textarea, select, [role="combobox"]) {
+  background-color: #fff !important;
+  color: #172033 !important;
+  -webkit-text-fill-color: #172033 !important;
+  caret-color: #5369e8 !important;
+  opacity: 1 !important;
+}
+
+.stApp section.stMain :is(
+  [data-testid="stTextInput"],
+  [data-testid="stTextArea"],
+  [data-testid="stSelectbox"],
+  [data-testid="stMultiSelect"],
+  [data-testid="stNumberInput"],
+  [data-testid="stDateInput"],
+  [data-testid="stChatInput"]
+) :is(input, textarea)::placeholder {
+  color: #7a8494 !important;
+  -webkit-text-fill-color: #7a8494 !important;
+  opacity: 1 !important;
+}
+
+.stApp section.stMain :is(
+  [data-testid="stTextInput"] [role="group"],
+  [data-testid="stTextAreaRootElement"],
+  [data-testid="stSelectbox"] [role="group"],
+  [data-testid="stMultiSelect"] [role="group"],
+  [data-testid="stNumberInputContainer"],
+  [data-testid="stDateInputField"]
+) {
+  border-color: #dfe5ef !important;
+  border-radius: 11px !important;
+  background-color: #fff !important;
+  color: #172033 !important;
+}
+
+.stApp section.stMain :is(
+  [data-testid="stTextInput"] [role="group"],
+  [data-testid="stTextAreaRootElement"],
+  [data-testid="stSelectbox"] [role="group"],
+  [data-testid="stMultiSelect"] [role="group"],
+  [data-testid="stNumberInputContainer"],
+  [data-testid="stDateInputField"]
+):focus-within {
+  border-color: #5369e8 !important;
+  box-shadow: 0 0 0 3px rgba(83, 105, 232, 0.18) !important;
+}
+
+body [role="listbox"] {
+  border: 1px solid #dfe5ef !important;
+  border-radius: 10px !important;
+  background: #fff !important;
+  color: #172033 !important;
+  color-scheme: light;
+}
+
+body [role="listbox"] [role="option"] {
+  min-height: 2.75rem;
+  background: #fff !important;
+  color: #172033 !important;
+  -webkit-text-fill-color: #172033 !important;
+}
+
+body [role="listbox"] [role="option"][aria-selected="true"],
+body [role="listbox"] [role="option"][data-focused="true"] {
+  background: #eef0ff !important;
+  color: #172033 !important;
+  -webkit-text-fill-color: #172033 !important;
+}
+
+.stApp section.stMain :is(
+  [data-testid="stNumberInput"],
+  [data-testid="stDateInput"]
+) button {
+  color: #475569 !important;
+}
+
+.stApp section.stMain :is(
+  [data-testid="stNumberInput"],
+  [data-testid="stDateInput"]
+) button svg {
+  color: currentColor !important;
 }
 
 /* Keep planner controls readable even when Streamlit applies dark widget defaults. */
@@ -1006,7 +1156,58 @@ section.stMain [data-testid="stSelectbox"] button {
   }
 
   [data-testid="stSidebar"] [data-testid="stRadioOption"] {
-    min-height: 43px;
+    min-height: 44px;
+  }
+
+  [data-testid="stSidebarCollapseButton"] button {
+    min-width: 44px;
+    min-height: 44px;
+    color: #e8edf7 !important;
+  }
+
+  header[data-testid="stHeader"] :is(
+    [data-testid="stExpandSidebarButton"],
+    [data-testid="stMainMenuButton"]
+  ) {
+    min-width: 44px;
+    min-height: 44px;
+    border: 1px solid #dfe5ef !important;
+    border-radius: 10px !important;
+    background: #fff !important;
+    color: #172033 !important;
+  }
+
+  header[data-testid="stHeader"] :is(
+    [data-testid="stExpandSidebarButton"],
+    [data-testid="stMainMenuButton"]
+  ) * {
+    color: #172033 !important;
+    -webkit-text-fill-color: #172033 !important;
+  }
+
+  header[data-testid="stHeader"] :is(
+    [data-testid="stExpandSidebarButton"],
+    [data-testid="stMainMenuButton"]
+  ) svg {
+    fill: #172033 !important;
+    stroke: #172033 !important;
+  }
+
+  .stApp section.stMain :is(
+    [data-testid="stTextInput"],
+    [data-testid="stTextArea"],
+    [data-testid="stSelectbox"],
+    [data-testid="stMultiSelect"],
+    [data-testid="stNumberInput"],
+    [data-testid="stDateInput"],
+    [data-testid="stChatInput"]
+  ) :is(input, textarea, select, [role="combobox"]) {
+    min-height: 44px;
+    font-size: 16px !important;
+  }
+
+  .stApp section.stMain :is(.stButton, .stDownloadButton, .stFormSubmitButton) > button {
+    min-height: 44px;
   }
 
   [data-testid="stChatMessage"] {

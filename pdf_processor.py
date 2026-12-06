@@ -93,6 +93,19 @@ def _cached_page_texts(
     return result
 
 
+def clear_cached_pdf(document_id: str) -> None:
+    """Evict page text derived from a deleted PDF."""
+    try:
+        cache_key = bytes.fromhex(document_id)
+    except ValueError as exc:
+        raise ValueError("The PDF document ID must be a SHA-256 digest.") from exc
+    if len(cache_key) != hashlib.sha256().digest_size:
+        raise ValueError("The PDF document ID must be a SHA-256 digest.")
+    with _PDF_TEXT_CACHE_LOCK:
+        _PDF_TEXT_CACHE.pop(cache_key, None)
+    _cached_split_chunks.cache_clear()
+
+
 def read_uploaded_pdf(uploaded_file: BinaryIO) -> bytes:
     """Read an uploaded file from its beginning and leave its cursor rewound."""
     try:
